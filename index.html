@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>法语词汇特训 | DuoFrench Web</title>
+    <style>
+        :root {
+            --primary: #58cc02;
+            --primary-dark: #46a302;
+            --danger: #ff4b4b;
+            --bg: #ffffff;
+            --text: #4b5563;
+            --gray: #e5e7eb;
+            --blue: #1cb0f6;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background-color: #f7f7f7;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        #app {
+            background-color: var(--bg);
+            width: 100%;
+            max-width: 500px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        /* 通用样式 */
+        .hidden { display: none !important; }
+        .btn {
+            border: none;
+            border-radius: 12px;
+            padding: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s;
+            width: 100%;
+            text-align: center;
+        }
+        .btn:active { transform: scale(0.98); }
+        .btn-primary { background-color: var(--primary); color: white; box-shadow: 0 4px 0 var(--primary-dark); }
+        .btn-outline { background-color: white; border: 2px solid var(--gray); color: var(--text); box-shadow: 0 4px 0 var(--gray); }
+        
+        /* 场景样式 */
+        .screen {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* HUD */
+        #hud {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            padding: 10px 20px;
+            box-sizing: border-box;
+        }
+        .heart { color: var(--danger); font-size: 24px; }
+        .score { color: var(--blue); font-weight: bold; font-size: 20px; }
+
+        /* 问题区 */
+        .question-area { flex: 1; display: flex; flex-direction: column; justify-content: center; width: 100%; }
+        .prompt { color: #888; margin-bottom: 10px; font-size: 16px; }
+        .word { font-size: 32px; font-weight: bold; color: var(--text); margin-bottom: 30px; }
+
+        /* 选项按钮 */
+        .options-grid { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+        .option-btn {
+            background: white;
+            border: 2px solid var(--gray);
+            border-radius: 12px;
+            padding: 15px;
+            font-size: 16px;
+            color: var(--text);
+            cursor: pointer;
+            text-align: left;
+            box-shadow: 0 2px 0 var(--gray);
+        }
+        .option-btn:hover { background-color: #f0f0f0; }
+        .option-btn.selected { border-color: var(--blue); background-color: #ddf4ff; color: var(--blue); }
+        .option-btn.correct { background-color: var(--primary); border-color: var(--primary); color: white; }
+        .option-btn.wrong { background-color: var(--danger); border-color: var(--danger); color: white; }
+
+        /* 底部操作栏 */
+        #bottom-bar {
+            padding: 20px;
+            border-top: 2px solid var(--gray);
+            width: 100%;
+            box-sizing: border-box;
+        }
+        
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div id="start-screen" class="screen">
+        <div style="font-size: 80px;">🇫🇷</div>
+        <h1 style="color: var(--text);">法语词汇<br>闪电特训</h1>
+        <p style="color: #888; text-align: center;">不考变位，只考意思<br>Web 特别版</p>
+        <div style="height: 40px;"></div>
+        <button class="btn btn-primary" onclick="game.start()">开始挑战</button>
+    </div>
+
+    <div id="game-screen" class="screen hidden" style="justify-content: flex-start; padding: 0;">
+        <div id="hud">
+            <div class="heart" id="hearts-display">❤️❤️❤️</div>
+            <div class="score" id="score-display">得分: 0</div>
+        </div>
+        
+        <div class="screen" style="width: 100%; box-sizing: border-box;">
+            <div class="question-area">
+                <div class="prompt" id="q-prompt">这个单词的意思是？</div>
+                <div class="word" id="q-word">Bonjour</div>
+            </div>
+            
+            <div class="options-grid" id="options-container">
+                </div>
+        </div>
+
+        <div id="bottom-bar">
+            <button id="action-btn" class="btn btn-primary" style="background-color: var(--gray); box-shadow: none; color: #999;" disabled>检查</button>
+        </div>
+    </div>
+
+    <div id="result-screen" class="screen hidden">
+        <div style="font-size: 60px;">💔</div>
+        <h2 style="color: var(--danger);">没红心啦！</h2>
+        <p style="color: #888;">最终得分</p>
+        <div style="font-size: 48px; font-weight: bold; color: var(--blue);" id="final-score">0</div>
+        <div style="height: 40px;"></div>
+        <button class="btn btn-primary" onclick="game.start()">再来一局</button>
+    </div>
+</div>
+
+<script>
+    // --- 数据源 (源自你的文档) ---
+    const VOCAB_DATA = [
+        {"fr": "Se réveiller", "cn": "醒来"}, {"fr": "Se lever", "cn": "起床"},
+        {"fr": "Se laver", "cn": "洗漱/洗澡"}, {"fr": "S’habiller", "cn": "穿衣服"},
+        {"fr": "Prendre (le petit-déjeuner)", "cn": "吃早餐"}, {"fr": "Partir (travailler)", "cn": "出发/去工作"},
+        {"fr": "Déjeuner", "cn": "吃午饭"}, {"fr": "Se promener", "cn": "散步"},
+        {"fr": "Dîner", "cn": "吃晚饭"}, {"fr": "Se reposer", "cn": "休息"},
+        {"fr": "Se coucher", "cn": "睡觉/躺下"}, {"fr": "Dormir", "cn": "睡觉(睡眠)"},
+        {"fr": "Faire (du sport)", "cn": "做(运动)"}, {"fr": "Jouer (au foot)", "cn": "玩/踢球"},
+        {"fr": "Préparer", "cn": "准备"}, {"fr": "Lire", "cn": "阅读"},
+        {"fr": "Écrire", "cn": "写"}, {"fr": "Rentrer", "cn": "回家"},
+        {"fr": "Descendre", "cn": "下(楼/车)"}, {"fr": "Pouvoir", "cn": "能够"},
+        {"fr": "Vouloir", "cn": "想要"}, {"fr": "Devoir", "cn": "必须/应该"},
+        {"fr": "Sortir", "cn": "出去"}, {"fr": "Venir", "cn": "来"},
+        {"fr": "Boire", "cn": "喝"}, {"fr": "Courir", "cn": "跑步"},
+        {"fr": "Acheter", "cn": "买"}, {"fr": "Connaître", "cn": "认识/了解"},
+        {"fr": "Dire", "cn": "说"}, {"fr": "Voir", "cn": "看见"},
+        {"fr": "Entendre", "cn": "听见"}, {"fr": "Aller", "cn": "去"}
+    ];
+
+    class Game {
+        constructor() {
+            this.hearts = 3;
+            this.score = 0;
+            this.currentQ = null;
+            this.selectedIndex = -1;
+            this.state = 'start'; // start, playing, check, result
+            
+            this.els = {
+                start: document.getElementById('start-screen'),
+                game: document.getElementById('game-screen'),
+                result: document.getElementById('result-screen'),
+                hearts: document.getElementById('hearts-display'),
+                score: document.getElementById('score-display'),
+                finalScore: document.getElementById('final-score'),
+                prompt: document.getElementById('q-prompt'),
+                word: document.getElementById('q-word'),
+                options: document.getElementById('options-container'),
+                actionBtn: document.getElementById('action-btn'),
+                bottomBar: document.getElementById('bottom-bar')
+            };
+
+            this.els.actionBtn.onclick = () => this.handleAction();
+        }
+
+        start() {
+            this.hearts = 3;
+            this.score = 0;
+            this.switchScreen('game');
+            this.updateHud();
+            this.nextQuestion();
+        }
+
+        switchScreen(name) {
+            ['start', 'game', 'result'].forEach(s => this.els[s].classList.add('hidden'));
+            this.els[name].classList.remove('hidden');
+        }
+
+        updateHud() {
+            this.els.hearts.innerText = "❤️".repeat(this.hearts);
+            this.els.score.innerText = `得分: ${this.score}`;
+        }
+
+        nextQuestion() {
+            this.state = 'playing';
+            this.selectedIndex = -1;
+            this.resetUI();
+
+            // 随机出题逻辑
+            const target = VOCAB_DATA[Math.floor(Math.random() * VOCAB_DATA.length)];
+            const type = Math.random() > 0.5 ? 'fr_to_cn' : 'cn_to_fr';
+            
+            this.currentQ = {
+                target: target,
+                type: type,
+                correctText: type === 'fr_to_cn' ? target.cn : target.fr
+            };
+
+            // 设置题面
+            if (type === 'fr_to_cn') {
+                this.els.prompt.innerText = "这个法语词的意思是？";
+                this.els.word.innerText = target.fr;
+            } else {
+                this.els.prompt.innerText = "对应的法语词是？";
+                this.els.word.innerText = target.cn;
+            }
+
+            // 生成选项
+            let choices = [target];
+            while(choices.length < 4) {
+                let item = VOCAB_DATA[Math.floor(Math.random() * VOCAB_DATA.length)];
+                if(!choices.includes(item)) choices.push(item);
+            }
+            // 打乱顺序
+            choices.sort(() => Math.random() - 0.5);
+
+            // 渲染按钮
+            this.els.options.innerHTML = '';
+            choices.forEach((item, index) => {
+                const btn = document.createElement('div');
+                btn.className = 'option-btn';
+                btn.innerText = type === 'fr_to_cn' ? item.cn : item.fr;
+                btn.onclick = () => this.selectOption(index, btn, btn.innerText);
+                this.els.options.appendChild(btn);
+            });
+        }
+
+        selectOption(index, btnElement, text) {
+            if (this.state !== 'playing') return;
+            
+            // 清除之前的选中状态
+            Array.from(this.els.options.children).forEach(b => b.classList.remove('selected'));
+            btnElement.classList.add('selected');
+            
+            this.selectedIndex = index;
+            this.selectedText = text;
+            
+            // 激活底部按钮
+            this.els.actionBtn.disabled = false;
+            this.els.actionBtn.innerText = "检查";
+            this.els.actionBtn.style.backgroundColor = "var(--primary)";
+            this.els.actionBtn.style.color = "white";
+            this.els.actionBtn.style.boxShadow = "0 4px 0 var(--primary-dark)";
+        }
+
+        handleAction() {
+            if (this.state === 'playing') {
+                this.checkAnswer();
+            } else if (this.state === 'check') {
+                this.nextQuestion();
+            }
+        }
+
+        checkAnswer() {
+            const isCorrect = this.selectedText === this.currentQ.correctText;
+            const options = Array.from(this.els.options.children);
+            
+            // 禁用选项点击
+            options.forEach(btn => btn.style.pointerEvents = 'none');
+
+            if (isCorrect) {
+                // 正确逻辑
+                options[this.selectedIndex].classList.add('correct');
+                this.els.bottomBar.style.backgroundColor = "#d7ffb8"; // 浅绿
+                this.els.actionBtn.innerText = "继续";
+                this.score += 10;
+                // 添加音效（可选）
+            } else {
+                // 错误逻辑
+                options[this.selectedIndex].classList.add('wrong');
+                // 找到并高亮正确答案
+                options.forEach(btn => {
+                    if(btn.innerText === this.currentQ.correctText) btn.classList.add('correct');
+                });
+                
+                this.els.bottomBar.style.backgroundColor = "#ffdfe0"; // 浅红
+                this.els.actionBtn.innerText = "继续";
+                this.els.actionBtn.style.backgroundColor = "var(--danger)"; // 按钮变红
+                this.els.actionBtn.style.boxShadow = "none";
+                this.hearts--;
+            }
+
+            this.updateHud();
+            
+            if (this.hearts <= 0) {
+                this.els.actionBtn.innerText = "结束";
+                this.state = 'gameover';
+            } else {
+                this.state = 'check';
+            }
+        }
+
+        handleAction() {
+            if (this.state === 'playing') {
+                this.checkAnswer();
+            } else if (this.state === 'check') {
+                this.nextQuestion();
+            } else if (this.state === 'gameover') {
+                this.endGame();
+            }
+        }
+
+        endGame() {
+            this.els.finalScore.innerText = this.score;
+            this.switchScreen('result');
+        }
+
+        resetUI() {
+            this.els.bottomBar.style.backgroundColor = "white";
+            this.els.actionBtn.disabled = true;
+            this.els.actionBtn.innerText = "请选择";
+            this.els.actionBtn.style.backgroundColor = "var(--gray)";
+            this.els.actionBtn.style.color = "#999";
+            this.els.actionBtn.style.boxShadow = "none";
+        }
+    }
+
+    const game = new Game();
+</script>
+
+</body>
+</html>
